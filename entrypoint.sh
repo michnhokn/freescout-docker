@@ -41,6 +41,13 @@ php artisan migrate --force
 echo "[ENTRY] Caching clear freescout cache ..."
 php artisan freescout:clear-cache --doNotGenerateVars
 
+# Regenerate vars.js so the first page render of a fresh container always has
+# the JS bundle. clear-cache deletes the minified builds and, with
+# --doNotGenerateVars, skips vars.js regeneration. Without this, the first
+# page load after a container recreation renders without any <script> tags.
+echo "[ENTRY] Generating vars.js ..."
+php artisan freescout:generate-vars
+
 # Create storage link (harmless if already exists)
 echo "[ENTRY] Creating storage link..."
 php artisan storage:link 2>/dev/null || true
