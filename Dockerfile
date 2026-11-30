@@ -34,10 +34,8 @@ ARG FREESCOUT_VERSION=1.8.253
 # FrankenPHP expects the app to be in /app by default
 WORKDIR /app
 
-# Clone the dist branch (deployment-ready, includes vendor/)
-RUN git clone --branch dist https://github.com/freescout-help-desk/freescout.git /tmp/freescout \
-    && cd /tmp/freescout \
-    && git checkout ${FREESCOUT_VERSION} \
+# Clone the dist branch (deployment-ready, includes vendor/) at the requested version
+RUN git clone --depth 1 --branch ${FREESCOUT_VERSION} https://github.com/freescout-help-desk/freescout.git /tmp/freescout \
     && cp -a /tmp/freescout/. /app/ \
     && rm -rf /tmp/freescout /app/.git
 
