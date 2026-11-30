@@ -2,6 +2,11 @@ name: Docker Build & Publish to GHCR
 
 on:
     workflow_dispatch:
+        inputs:
+            freescout_version:
+                description: 'FreeScout version to build (defaults to the version pinned in the Dockerfile)'
+                required: false
+                type: string
 
 permissions:
     contents: read
@@ -15,6 +20,16 @@ jobs:
         steps:
             -   name: Checkout repository
                 uses: actions/checkout@v4
+
+            -   name: Determine FreeScout version
+                id: version
+                run: |
+                    VERSION="${{ inputs.freescout_version }}"
+                    if [ -z "$VERSION" ]; then
+                        VERSION=$(sed -nE 's/^ARG FREESCOUT_VERSION=([0-9.]+)$/\1/p' Dockerfile)
+                    fi
+                    echo "FreeScout version: ${VERSION}"
+                    echo "version=${VERSION}" >> "$GITHUB_OUTPUT"
 
             -   name: Set up QEMU
                 uses: docker/setup-qemu-action@v3
@@ -36,7 +51,7 @@ jobs:
                     images: ghcr.io/michnhokn/freescout-docker
                     tags: |
                         type=raw,value=latest
-                        type=raw,value=1.8.253
+                        type=raw,value=${{ steps.version.outputs.version }}
                         type=sha,format=short
 
             -   name: Build and Push Docker image

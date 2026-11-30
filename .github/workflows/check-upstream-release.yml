@@ -1,0 +1,91 @@
+name: Check for new FreeScout release
+
+on:
+    schedule:
+        # Daily at 04:30 UTC
+        -   cron: '30 4 * * *'
+    workflow_dispatch:
+
+permissions:
+    contents: write
+    actions: write
+
+concurrency:
+    group: freescout-update-check
+    cancel-in-progress: false
+
+jobs:
+    check-for-new-release:
+        runs-on: ubuntu-latest
+
+        steps:
+            -   name: Checkout repository
+                uses: actions/checkout@v4
+
+            -   name: Check for new FreeScout release
+                id: check
+                env:
+                    GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+                run: |
+                    LATEST=$(gh api repos/freescout-help-desk/freescout/releases/latest --jq .tag_name)
+                    CURRENT=$(sed -nE 's/^ARG FREESCOUT_VERSION=([0-9.]+)$/\1/p' Dockerfile)
+
+                    echo "Latest upstream release: ${LATEST}"
+                    echo "Current version: ${CURRENT}"
+
+                    echo "## FreeScout update check" >> "$GITHUB_STEP_SUMMARY"
+
+                    if [ "${LATEST}" = "${CURRENT}" ]; then
+                        echo "FreeScout is up to date (${CURRENT})."
+                        echo "Up to date — FreeScout \`${CURRENT}\` is the latest upstream release." >> "$GITHUB_STEP_SUMMARY"
+                        exit 0
+                    fi
+
+                    # Guard against unexpected tag names
+                    if ! [[ "${LATEST}" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+                        echo "::error::Unexpected upstream release tag: ${LATEST}"
+                        exit 1
+                    fi
+
+                    # Sanity check: the release tag must be fetchable upstream
+                    if ! git ls-remote --tags https://github.com/freescout-help-desk/freescout.git | grep -q "refs/tags/${LATEST}$"; then
+                        echo "::error::Tag ${LATEST} not found in the upstream repository."
+                        exit 1
+                    fi
+
+                    # Bump the version in the Dockerfile (LABEL + ARG)
+                    ESCAPED=$(printf '%s' "${CURRENT}" | sed 's/\./\\./g')
+                    sed -i "s/${ESCAPED}/${LATEST}/g" Dockerfile
+
+                    echo "Updated FreeScout ${CURRENT} → ${LATEST}."
+                    {
+                        echo "Updated FreeScout \`${CURRENT}\` → \`${LATEST}\`:"
+                        echo "- Committed the version bump to \`main\`"
+                        echo "- Tagged \`v${LATEST}\`"
+                        echo "- Triggered the image build"
+                    } >> "$GITHUB_STEP_SUMMARY"
+
+                    echo "updated=true" >> "$GITHUB_OUTPUT"
+                    echo "version=${LATEST}" >> "$GITHUB_OUTPUT"
+
+            -   name: Commit, tag and push version bump
+                if: steps.check.outputs.updated == 'true'
+                run: |
+                    VERSION="${{ steps.check.outputs.version }}"
+
+                    git config user.name "github-actions[bot]"
+                    git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+                    git add Dockerfile
+                    git commit -m "chore: bump FreeScout to ${VERSION}"
+                    git tag -a "v${VERSION}" -m "FreeScout ${VERSION}"
+
+                    git push origin HEAD:main
+                    git push origin "v${VERSION}"
+
+            -   name: Trigger image build
+                if: steps.check.outputs.updated == 'true'
+                env:
+                    GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+                run: |
+                    gh workflow run build-image.yml -f freescout_version="${{ steps.check.outputs.version }}"
