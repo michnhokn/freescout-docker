@@ -2,7 +2,7 @@ FROM dunglas/frankenphp:1-php8.4
 
 LABEL org.opencontainers.image.title="FreeScout Docker" \
       org.opencontainers.image.description="Self-hosted FreeScout help desk on FrankenPHP" \
-      org.opencontainers.image.version="1.8.221" \
+      org.opencontainers.image.version="1.8.253" \
       org.opencontainers.image.vendor="Michael Engel" \
       org.opencontainers.image.url="https://github.com/michnhokn/freescout-docker" \
       org.opencontainers.image.source="https://github.com/michnhokn/freescout-docker" \
@@ -29,7 +29,7 @@ RUN curl -sS https://getcomposer.org/installer | php -- --install-dir=/usr/local
 ENV SERVER_NAME=":8080"
 ENV APP_ENV=prod
 
-ARG FREESCOUT_VERSION=1.8.240
+ARG FREESCOUT_VERSION=1.8.253
 
 # FrankenPHP expects the app to be in /app by default
 WORKDIR /app
