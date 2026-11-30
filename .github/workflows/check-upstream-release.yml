@@ -38,6 +38,7 @@ jobs:
                     if [ "${LATEST}" = "${CURRENT}" ]; then
                         echo "FreeScout is up to date (${CURRENT})."
                         echo "Up to date — FreeScout \`${CURRENT}\` is the latest upstream release." >> "$GITHUB_STEP_SUMMARY"
+                        echo "version=${CURRENT}" >> "$GITHUB_OUTPUT"
                         exit 0
                     fi
 
@@ -61,7 +62,7 @@ jobs:
                     {
                         echo "Updated FreeScout \`${CURRENT}\` → \`${LATEST}\`:"
                         echo "- Committed the version bump to \`main\`"
-                        echo "- Tagged \`v${LATEST}\`"
+                        echo "- Tagged \`${LATEST}\`"
                         echo "- Triggered the image build"
                     } >> "$GITHUB_STEP_SUMMARY"
 
@@ -78,10 +79,32 @@ jobs:
 
                     git add Dockerfile
                     git commit -m "chore: bump FreeScout to ${VERSION}"
-                    git tag -a "v${VERSION}" -m "FreeScout ${VERSION}"
+                    git tag -a "${VERSION}" -m "FreeScout ${VERSION}"
 
                     git push origin HEAD:main
-                    git push origin "v${VERSION}"
+                    git push origin "${VERSION}"
+
+            -   name: Ensure main is tagged with the current version
+                if: always()
+                run: |
+                    VERSION="${{ steps.check.outputs.version }}"
+                    if [ -z "${VERSION}" ]; then
+                        echo "Check step did not produce a version — skipping."
+                        exit 0
+                    fi
+
+                    if git ls-remote --tags origin | grep -q "refs/tags/${VERSION}$"; then
+                        echo "Tag ${VERSION} already exists — nothing to do."
+                        exit 0
+                    fi
+
+                    git config user.name "github-actions[bot]"
+                    git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+                    git tag -a "${VERSION}" -m "FreeScout ${VERSION}"
+                    git push origin "${VERSION}"
+
+                    echo "Tagged \`main\` with \`${VERSION}\`." >> "$GITHUB_STEP_SUMMARY"
 
             -   name: Trigger image build
                 if: steps.check.outputs.updated == 'true'
